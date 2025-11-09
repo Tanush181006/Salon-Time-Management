@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salon Booking System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <h1>Salon Booking System</h1>
+
+    <div id="login-section">
+      <label>Choose Role:</label>
+      <select id="role">
+        <option value="customer">Customer</option>
+        <option value="shopkeeper">Shopkeeper</option>
+      </select><br/>
+
+      <input type="text" id="mobile" placeholder="Enter mobile number" /><br/>
+      <button onclick="requestOTP()">Send OTP</button><br/>
+
+      <div id="otp-section" style="display:none">
+        <input type="text" id="otp" placeholder="Enter OTP" /><br/>
+        <button onclick="verifyOTP()">Verify OTP</button>
+      </div>
+    </div>
+
+    <div id="customer-dashboard" style="display:none">
+      <h2>Customer Dashboard</h2>
+      <input type="number" id="shop-id" placeholder="Enter Shop ID to Book" />
+      <button onclick="bookQueue()">Book</button><br/>
+      <div id="customer-queue-info"></div>
+    </div>
+
+    <div id="shopkeeper-dashboard" style="display:none">
+      <h2>Shopkeeper Dashboard</h2>
+      <input type="text" id="shop-name" placeholder="Salon Name" />
+      <input type="text" id="location" placeholder="Location" />
+      <input type="text" id="description" placeholder="Description" />
+      <button onclick="createShop()">Create Shop</button><br/><br/>
+
+      <input type="number" id="shop-id-s" placeholder="Enter Your Shop ID" />
+      <button onclick="getQueue()">Get Queue</button><br/>
+      <div id="queue-list"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentMobile = "";
+    let currentRole = "";
+
+    async function requestOTP() {
+      const mobile = document.getElementById("mobile").value;
+      const role = document.getElementById("role").value;
+      const res = await fetch("http://127.0.0.1:8000/login-request/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile, role })
+      });
+      if (res.ok) {
+        document.getElementById("otp-section").style.display = "block";
+        currentMobile = mobile;
+        currentRole = role;
+        alert("OTP sent (check server console)");
+      }
+    }
+
+    async function verifyOTP() {
+      const otp = document.getElementById("otp").value;
+      const res = await fetch("http://127.0.0.1:8000/verify-otp/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile: currentMobile, otp })
+      });
+      if (res.ok) {
+        alert("Login successful");
+        document.getElementById("login-section").style.display = "none";
+        if (currentRole === "customer") {
+          document.getElementById("customer-dashboard").style.display = "block";
+        } else {
+          document.getElementById("shopkeeper-dashboard").style.display = "block";
+        }
+      }
+    }
+
+    async function createShop() {
+      const name = document.getElementById("shop-name").value;
+      const location = document.getElementById("location").value;
+      const description = document.getElementById("description").value;
+      const res = await fetch("http://127.0.0.1:8000/create-shop/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_mobile: currentMobile,
+          name,
+          location,
+          description
+        })
+      });
+      const data = await res.json();
+      alert(data.msg);
+    }
+
+    async function bookQueue() {
+      const shopId = parseInt(document.getElementById("shop-id").value);
+      const res = await fetch("http://127.0.0.1:8000/book/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_mobile: currentMobile,
+          shop_id: shopId
+        })
+      });
+      const data = await res.json();
+      document.getElementById("customer-queue-info").innerText = `Your queue number: ${data.queue_number}`;
+    }
+
+    async function getQueue() {
+      const shopId = parseInt(document.getElementById("shop-id-s").value);
+      const res = await fetch(`http://127.0.0.1:8000/queue/${shopId}`);
+      const data = await res.json();
+      const container = document.getElementById("queue-list");
+      container.innerHTML = "";
+      data.forEach(q => {
+        const div = document.createElement("div");
+        div.innerHTML = `Queue #${q.queue_number} - Customer ID: ${q.customer_id} <button onclick="complete(${q.queue_number})">Complete</button>`;
+        container.appendChild(div);
+      });
+    }
+
+    async function complete(id) {
+      const res = await fetch(`http://127.0.0.1:8000/queue/complete/${id}`, {
+        method: "POST"
+      });
+      const data = await res.json();
+      alert(data.msg);
+      getQueue();
+    }
+  </script>
+</body>
+</html>
